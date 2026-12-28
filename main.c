@@ -1,16 +1,15 @@
 #include "shell.h"
 
 /**
- * main - entry point for the simple shell
+ * main - entry point for simple_shell
  * @ac: argument count
  * @av: argument vector
  *
- * Return: 0 on success
+ * Return: exit status of the shell
  */
 int main(int ac, char **av)
 {
 	(void)ac;
-	(void)av;
 
-	return (0);
+	return (run_shell(av[0]));
 }
