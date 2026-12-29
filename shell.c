@@ -12,21 +12,17 @@ static void print_not_found(char *prog_name, char *cmd, int line_no)
 }
 
 /**
- * exec_cmd - forks and executes a single command without arguments
+ * exec_cmd - forks and executes a command
  * @prog_name: shell executable name (argv[0])
- * @cmd: executable path to run
+ * @argv: argument vector ending with NULL
  * @line_no: current command line number
  *
  * Return: exit status of the executed command
  */
-static int exec_cmd(char *prog_name, char *cmd, int line_no)
+static int exec_cmd(char *prog_name, char **argv, int line_no)
 {
 	pid_t pid;
 	int status = 0;
-	char *argv[2];
-
-	argv[0] = cmd;
-	argv[1] = NULL;
 
 	pid = fork();
 	if (pid < 0)
@@ -36,8 +32,8 @@ static int exec_cmd(char *prog_name, char *cmd, int line_no)
 	}
 	if (pid == 0)
 	{
-		execve(cmd, argv, environ);
-		print_not_found(prog_name, cmd, line_no);
+		execve(argv[0], argv, environ);
+		print_not_found(prog_name, argv[0], line_no);
 		_exit(127);
 	}
 	if (waitpid(pid, &status, 0) < 0)
@@ -47,41 +43,37 @@ static int exec_cmd(char *prog_name, char *cmd, int line_no)
 	}
 	if (WIFEXITED(status))
 		return (WEXITSTATUS(status));
-	return (0);
+	return (1);
 }
 
 /**
- * run_shell - runs the simple_shell 0.1 read-eval loop
+ * run_shell - reads lines, strips spaces with strtok, and runs commands
  * @prog_name: shell executable name (argv[0])
  *
- * Return: exit status of the last command
+ * Return: last exit status
  */
 int run_shell(char *prog_name)
 {
-	char *line = NULL;
-	size_t len = 0;
+	char *line = NULL, *token;
+	size_t cap = 0;
 	ssize_t nread;
-	int interactive = isatty(STDIN_FILENO);
-	int line_no = 0;
-	int last_status = 0;
+	int line_no = 0, last_status = 0;
+	char *argv[2];
 
 	while (1)
 	{
-		if (interactive)
-			write(STDOUT_FILENO, "#cisfun$ ", 9);
-		nread = getline(&line, &len, stdin);
+		if (isatty(STDIN_FILENO))
+			write(STDOUT_FILENO, "($) ", 4);
+		nread = getline(&line, &cap, stdin);
 		if (nread == -1)
-		{
-			if (interactive)
-				write(STDOUT_FILENO, "\n", 1);
 			break;
-		}
 		line_no++;
-		if (line[nread - 1] == '\n')
-			line[nread - 1] = '\0';
-		if (line[0] == '\0')
+		token = strtok(line, " \t\r\n");
+		if (token == NULL)
 			continue;
-		last_status = exec_cmd(prog_name, line, line_no);
+		argv[0] = token;
+		argv[1] = NULL;
+		last_status = exec_cmd(prog_name, argv, line_no);
 	}
 	free(line);
 	return (last_status);
