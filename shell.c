@@ -12,9 +12,31 @@ static void print_not_found(char *prog_name, char *cmd, int line_no)
 }
 
 /**
- * exec_cmd - forks and executes a command
+ * parse_line - splits a command line into an argv vector
+ * @line: mutable input buffer
+ * @argv: argument vector to populate
+ * @max_args: maximum slots including terminating NULL
+ *
+ * Return: number of arguments parsed
+ */
+static int parse_line(char *line, char **argv, int max_args)
+{
+	int argc = 0;
+	char *token = strtok(line, " \t\r\n");
+
+	while (token != NULL && argc < max_args - 1)
+	{
+		argv[argc++] = token;
+		token = strtok(NULL, " \t\r\n");
+	}
+	argv[argc] = NULL;
+	return (argc);
+}
+
+/**
+ * exec_cmd - forks and executes a command with arguments
  * @prog_name: shell executable name (argv[0])
- * @argv: argument vector ending with NULL
+ * @argv: NULL-terminated argument vector
  * @line_no: current command line number
  *
  * Return: exit status of the executed command
@@ -47,18 +69,18 @@ static int exec_cmd(char *prog_name, char **argv, int line_no)
 }
 
 /**
- * run_shell - reads lines, strips spaces with strtok, and runs commands
+ * run_shell - reads lines, parses arguments, and executes commands
  * @prog_name: shell executable name (argv[0])
  *
  * Return: last exit status
  */
 int run_shell(char *prog_name)
 {
-	char *line = NULL, *token;
+	char *line = NULL;
 	size_t cap = 0;
 	ssize_t nread;
 	int line_no = 0, last_status = 0;
-	char *argv[2];
+	char *argv[64];
 
 	while (1)
 	{
@@ -68,11 +90,8 @@ int run_shell(char *prog_name)
 		if (nread == -1)
 			break;
 		line_no++;
-		token = strtok(line, " \t\r\n");
-		if (token == NULL)
+		if (parse_line(line, argv, 64) == 0)
 			continue;
-		argv[0] = token;
-		argv[1] = NULL;
 		last_status = exec_cmd(prog_name, argv, line_no);
 	}
 	free(line);
