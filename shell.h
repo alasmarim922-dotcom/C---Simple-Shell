@@ -10,6 +10,9 @@
 
 extern char **environ;
 
+int print_environment(void);
+int exec_cmd(char *prog_name, char **argv, int line_no);
 int run_shell(char *prog_name);
+char *resolve_command(char *command);
 
 #endif
