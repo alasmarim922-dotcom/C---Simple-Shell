@@ -1,0 +1,28 @@
+.TH HSH 1 "January 2027" "Simple Shell" "User Commands"
+.SH NAME
+hsh \- simple UNIX command interpreter
+.SH SYNOPSIS
+.B ./hsh
+.SH DESCRIPTION
+Read commands from standard input and execute them.
+Display a prompt when standard input is a terminal.
+Support whitespace-separated arguments and command lookup using PATH.
+.SH BUILTINS
+.TP
+.B exit
+Exit the shell without arguments.
+.TP
+.B env
+Print the current environment.
+.SH EXIT STATUS
+Return the exit status of the last command.
+Return 127 when a command cannot be found.
+.SH LIMITATIONS
+No pipes, redirections, quoting, or variable expansion.
+.SH AUTHORS
+Albaraa Hasan Azibi and Mohammed Alasmari.
+.SH SEE ALSO
+.BR sh (1),
+.BR execve (2),
+.BR fork (2),
+.BR waitpid (2)

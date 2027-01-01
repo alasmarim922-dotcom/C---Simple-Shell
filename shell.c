@@ -1,98 +1,82 @@
 #include "shell.h"
 
 /**
- * print_not_found - prints an sh-like command not found error
- * @prog_name: shell executable name (argv[0])
- * @cmd: command typed by the user
- * @line_no: current command line number
- */
-static void print_not_found(char *prog_name, char *cmd, int line_no)
-{
-	fprintf(stderr, "%s: %d: %s: not found\n", prog_name, line_no, cmd);
-}
-
-/**
- * parse_line - splits a command line into an argv vector
- * @line: mutable input buffer
- * @argv: argument vector to populate
- * @max_args: maximum slots including terminating NULL
+ * parse_line - Allocate and populate an argument vector.
+ * @line: Mutable input line.
  *
- * Return: number of arguments parsed
+ * Return: Argument vector, or NULL on allocation failure.
  */
-static int parse_line(char *line, char **argv, int max_args)
+static char **parse_line(char *line)
 {
-	int argc = 0;
-	char *token = strtok(line, " \t\r\n");
+	char **argv, *token;
+	size_t count = 0;
 
-	while (token != NULL && argc < max_args - 1)
+	argv = malloc((strlen(line) + 1) * sizeof(*argv));
+	if (argv == NULL)
+		return (NULL);
+	token = strtok(line, " \t\r\n");
+	while (token != NULL)
 	{
-		argv[argc++] = token;
+		argv[count++] = token;
 		token = strtok(NULL, " \t\r\n");
 	}
-	argv[argc] = NULL;
-	return (argc);
+	argv[count] = NULL;
+	return (argv);
 }
 
 /**
- * exec_cmd - forks and executes a command with arguments
- * @prog_name: shell executable name (argv[0])
- * @argv: NULL-terminated argument vector
- * @line_no: current command line number
+ * process_line - Handle a parsed command or built-in.
+ * @line: Mutable input line.
+ * @name: Shell executable name.
+ * @number: Input line number.
+ * @status: Last exit status.
  *
- * Return: exit status of the executed command
+ * Return: 1 to stop the shell, otherwise 0.
  */
-static int exec_cmd(char *prog_name, char **argv, int line_no)
+static int process_line(char *line, char *name, int number, int *status)
 {
-	pid_t pid;
-	int status = 0;
+	char **argv = parse_line(line);
+	int stop = 0;
 
-	pid = fork();
-	if (pid < 0)
+	if (argv == NULL)
 	{
-		perror(prog_name);
+		*status = 1;
 		return (1);
 	}
-	if (pid == 0)
+	if (argv[0] != NULL)
 	{
-		execve(argv[0], argv, environ);
-		print_not_found(prog_name, argv[0], line_no);
-		_exit(127);
+		if (strcmp(argv[0], "exit") == 0)
+			stop = 1;
+		else if (strcmp(argv[0], "env") == 0)
+			*status = print_environment();
+		else
+			*status = exec_cmd(name, argv, number);
 	}
-	if (waitpid(pid, &status, 0) < 0)
-	{
-		perror(prog_name);
-		return (1);
-	}
-	if (WIFEXITED(status))
-		return (WEXITSTATUS(status));
-	return (1);
+	free(argv);
+	return (stop);
 }
 
 /**
- * run_shell - reads lines, parses arguments, and executes commands
- * @prog_name: shell executable name (argv[0])
+ * run_shell - Read and process commands.
+ * @prog_name: Shell executable name.
  *
- * Return: last exit status
+ * Return: Last command exit status.
  */
 int run_shell(char *prog_name)
 {
 	char *line = NULL;
 	size_t cap = 0;
-	ssize_t nread;
 	int line_no = 0, last_status = 0;
-	char *argv[64];
 
 	while (1)
 	{
 		if (isatty(STDIN_FILENO))
 			write(STDOUT_FILENO, "($) ", 4);
-		nread = getline(&line, &cap, stdin);
-		if (nread == -1)
+		if (getline(&line, &cap, stdin) == -1)
 			break;
 		line_no++;
-		if (parse_line(line, argv, 64) == 0)
-			continue;
-		last_status = exec_cmd(prog_name, argv, line_no);
+		if (process_line(line, prog_name, line_no, &last_status))
+			break;
 	}
 	free(line);
 	return (last_status);
